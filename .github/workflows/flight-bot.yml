@@ -1,0 +1,37 @@
+name: flight-bot
+on:
+  schedule:
+    - cron: "7,27,47 * * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check - проверка, test - без публикации, post - публикация"
+        type: choice
+        options: [check, test, post]
+        default: check
+permissions:
+  contents: write
+concurrency:
+  group: flight-bot
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    env:
+      TP_TOKEN: ${{ secrets.TP_TOKEN }}
+      TG_TOKEN: ${{ secrets.TG_TOKEN }}
+      TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
+      TP_MARKER: ${{ secrets.TP_MARKER }}
+      PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Запуск бота
+        run: python3 flight-deals-bot/flight_deals_bot.py ${MODE:+--$MODE}
+      - name: Сохранить историю
+        if: always()
+        run: |
+          [ -f flight-deals-bot/prices.db ] || exit 0
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add flight-deals-bot/prices.db
+          git diff --cached --quiet || { git commit -m "flight bot price history" && git pull --rebase && git push; }
